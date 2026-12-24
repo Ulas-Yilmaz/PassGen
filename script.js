@@ -56,6 +56,7 @@ function sifreOlustur() {
         span.textContent = karakter;
         return span;
     }));
+    sifreyiSigdir();
 
     const guc = gucHesapla(uzunluk, turler);
     bul("gucMetin").textContent = guc.ad;
@@ -64,6 +65,15 @@ function sifreOlustur() {
     const { min, max } = bul("uzunluk");
     bul("uzunluk").style.setProperty("--oran", `${((uzunluk - min) / (max - min)) * 100}%`);
     durumYaz("");
+}
+
+// Şifre hep tek satırda kalır: sığmıyorsa yazı boyutu gerektiği kadar küçülür
+function sifreyiSigdir() {
+    const alan = bul("password");
+    alan.style.fontSize = "";
+    if (alan.scrollWidth <= alan.clientWidth) return;
+    const boyut = parseFloat(getComputedStyle(alan).fontSize);
+    alan.style.fontSize = `${Math.floor(boyut * alan.clientWidth / alan.scrollWidth * 10) / 10}px`;
 }
 
 function durumYaz(metin) {
@@ -96,5 +106,7 @@ for (const tur of TURLER) {
 bul("uzunluk").addEventListener("input", sifreOlustur);
 bul("olustur").addEventListener("click", sifreOlustur);
 bul("kopyala").addEventListener("click", kopyala);
+addEventListener("resize", sifreyiSigdir);
+document.fonts.ready.then(sifreyiSigdir);
 
 sifreOlustur();
