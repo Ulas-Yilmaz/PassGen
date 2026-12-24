@@ -1,45 +1,100 @@
-let kucukHarf = ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z"];
-let buyukHarf = ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"];
-let rakam = ["0","1","2","3","4","5","6","7","9"];
-let ozelKarakter = ["-","_","!","?","@","(",")","[","]",".","*","/","#","$","%","&","<",">","+"];
+const TURLER = [
+    { id: "kucukHarf", sinif: "kucuk", karakterler: "abcdefghijklmnopqrstuvwxyz" },
+    { id: "buyukHarf", sinif: "buyuk", karakterler: "ABCDEFGHIJKLMNOPQRSTUVWXYZ" },
+    { id: "rakam", sinif: "rakam", karakterler: "0123456789" },
+    { id: "ozelKarakter", sinif: "ozel", karakterler: "-_!?@()[].*/#$%&<>+" },
+];
+
+const bul = (id) => document.getElementById(id);
+let sifre = "";
+let durumZamanlayici;
+
+// 0 ile sinir - 1 arasında, her değerin eşit olasılıkla geldiği güvenli rastgele sayı
+function rastgeleSayi(sinir) {
+    const ustSinir = Math.floor(2 ** 32 / sinir) * sinir;
+    const dizi = new Uint32Array(1);
+    do {
+        crypto.getRandomValues(dizi);
+    } while (dizi[0] >= ustSinir);
+    return dizi[0] % sinir;
+}
+
+const rastgeleKarakter = (metin) => metin[rastgeleSayi(metin.length)];
+
+function sifreUret(uzunluk, turler) {
+    const havuz = turler.map((tur) => tur.karakterler).join("");
+    // Seçilen her türden en az bir karakter
+    const sonuc = turler.map((tur) => rastgeleKarakter(tur.karakterler));
+    while (sonuc.length < uzunluk) sonuc.push(rastgeleKarakter(havuz));
+    for (let i = sonuc.length - 1; i > 0; i--) {
+        const j = rastgeleSayi(i + 1);
+        [sonuc[i], sonuc[j]] = [sonuc[j], sonuc[i]];
+    }
+    return sonuc.join("");
+}
+
+function gucHesapla(uzunluk, turler) {
+    const havuz = turler.reduce((toplam, tur) => toplam + tur.karakterler.length, 0);
+    const bit = uzunluk * Math.log2(havuz);
+    if (bit < 45) return { ad: "Zayıf", seviye: 1 };
+    if (bit < 65) return { ad: "Orta", seviye: 2 };
+    if (bit < 90) return { ad: "Güçlü", seviye: 3 };
+    return { ad: "Çok güçlü", seviye: 4 };
+}
+
+const seciliTurler = () => TURLER.filter((tur) => bul(tur.id).checked);
 
 function sifreOlustur() {
-    let uzunluk = Number(document.getElementById("uzunlukDeger").textContent);
-    let sifre = "";
+    const uzunluk = Number(bul("uzunluk").value);
+    const turler = seciliTurler();
+    sifre = sifreUret(uzunluk, turler);
 
-    if(!document.getElementById("kucukHarf").checked && !document.getElementById("buyukHarf").checked && !document.getElementById("rakam").checked && !document.getElementById("ozelKarakter").checked){
-        return;
+    // Her karakter, türünün rengiyle gösterilir
+    bul("password").replaceChildren(...[...sifre].map((karakter) => {
+        const span = document.createElement("span");
+        span.className = TURLER.find((tur) => tur.karakterler.includes(karakter)).sinif;
+        span.textContent = karakter;
+        return span;
+    }));
+
+    const guc = gucHesapla(uzunluk, turler);
+    bul("gucMetin").textContent = guc.ad;
+    bul("gucDolgu").dataset.seviye = guc.seviye;
+    bul("uzunlukDeger").textContent = uzunluk;
+    const { min, max } = bul("uzunluk");
+    bul("uzunluk").style.setProperty("--oran", `${((uzunluk - min) / (max - min)) * 100}%`);
+    durumYaz("");
+}
+
+function durumYaz(metin) {
+    clearTimeout(durumZamanlayici);
+    bul("durum").textContent = metin;
+    if (metin) durumZamanlayici = setTimeout(() => durumYaz(""), 3000);
+}
+
+async function kopyala() {
+    try {
+        await navigator.clipboard.writeText(sifre);
+        durumYaz("Kopyalandı");
+    } catch {
+        // Pano kullanılamıyorsa şifreyi seçili bırak
+        getSelection().selectAllChildren(bul("password"));
+        durumYaz("Kopyalanamadı. Şifre seçildi, elle kopyalayın.");
     }
+}
 
-    for(let i = 0; i < uzunluk; ) {
-        let siralama = Math.floor(Math.random() * 4);
-
-        if(siralama == 0 && document.getElementById("kucukHarf").checked){
-            let kucukHarfSayi = Math.floor(Math.random() * 26);
-            sifre += kucukHarf[kucukHarfSayi];
-            i++;
-        }else if(siralama == 1 && document.getElementById("buyukHarf").checked){
-            let buyukHarfSayi = Math.floor(Math.random() * 26);
-            sifre += buyukHarf[buyukHarfSayi];
-            i++;
-        }else if(siralama == 2 && document.getElementById("rakam").checked){
-            let rakamSayi = Math.floor(Math.random() * 9);
-            sifre += rakam[rakamSayi];
-            i++;
-        }else if(siralama == 3 && document.getElementById("ozelKarakter").checked){
-            let karkaterSayi = Math.floor(Math.random() * 19);
-            sifre += ozelKarakter[karkaterSayi];
-            i++;
+for (const tur of TURLER) {
+    bul(tur.id).addEventListener("change", (olay) => {
+        if (seciliTurler().length === 0) {
+            olay.target.checked = true;
+            durumYaz("En az bir karakter türü seçili olmalı.");
+            return;
         }
-    }
-
-    document.getElementById("password").value = sifre;
+        sifreOlustur();
+    });
 }
+bul("uzunluk").addEventListener("input", sifreOlustur);
+bul("olustur").addEventListener("click", sifreOlustur);
+bul("kopyala").addEventListener("click", kopyala);
 
-function kopyala() {
-    if(document.getElementById("password").value == ""){
-        return;
-    }else {
-        navigator.clipboard.writeText(document.getElementById("password").value);
-    }
-}
+sifreOlustur();
