@@ -88,6 +88,7 @@ async function kopyala() {
         durumYaz("Kopyalandı");
     } catch {
         // Pano kullanılamıyorsa şifreyi seçili bırak
+        bul("password").classList.add("secilebilir");
         getSelection().selectAllChildren(bul("password"));
         durumYaz("Kopyalanamadı. Şifre seçildi, elle kopyalayın.");
     }
@@ -107,6 +108,29 @@ bul("uzunluk").addEventListener("input", sifreOlustur);
 bul("olustur").addEventListener("click", sifreOlustur);
 bul("kopyala").addEventListener("click", kopyala);
 addEventListener("resize", sifreyiSigdir);
+
+// Art arda hızlı dokunuşta yakınlaştırmayı engeller. Engellenen dokunuşun
+// tıklaması da iptal olduğundan düğme ve seçenekler elle tıklanır.
+let baslangic = null;
+let sonDokunus = 0;
+document.addEventListener("touchstart", (olay) => {
+    const { clientX: x, clientY: y } = olay.touches[0];
+    baslangic = olay.touches.length === 1 ? { x, y } : null;
+}, { passive: true });
+document.addEventListener("touchend", (olay) => {
+    const { clientX: x, clientY: y } = olay.changedTouches[0];
+    const dokunus = baslangic && Math.hypot(x - baslangic.x, y - baslangic.y) < 10;
+    if (!dokunus || olay.target.type === "range") {
+        sonDokunus = 0;
+        return;
+    }
+    if (olay.timeStamp - sonDokunus < 500 && olay.cancelable) {
+        olay.preventDefault();
+        olay.target.closest("button, label")?.click();
+    }
+    sonDokunus = olay.timeStamp;
+}, { passive: false });
+
 document.fonts.ready.then(sifreyiSigdir);
 
 sifreOlustur();

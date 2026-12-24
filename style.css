@@ -63,6 +63,8 @@ body {
     font: 500 16px/1.4 "Rubik", system-ui, sans-serif;
     background: var(--zemin);
     color: var(--metin);
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* Camın arkasında görünen şekiller */
@@ -126,6 +128,10 @@ h1 svg {
     line-height: 32px;
     white-space: nowrap;
     letter-spacing: 0.03em;
+}
+
+/* Yalnızca pano kullanılamadığında, elle kopyalamak için */
+#password.secilebilir {
     user-select: all;
     -webkit-user-select: all;
 }
